@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#121212">
+  <title>Kreds</title>
+  <!-- Link preview (7 Dec 2026): one image and one line for every page; the image is site/og.png. -->
+  <meta property="og:site_name" content="Kreds">
+  <meta property="og:title" content="Kreds">
+  <meta property="og:description" content="Se hvad der sker i byen, og hvem af dine venner der er med.">
+  <meta property="og:image" content="https://dinkreds.dk/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="da_DK">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- GitHub Pages serves this for every path it doesn't know, so it is also the page behind the links Kreds
+       makes: /forbind/<token> (an invitation), /sted/<id> (a place's QR code), /event/<id> (a shared event) and /aktivitet/<id> (a shared community activity). With Kreds installed the phone
+       opens the app instead (universal link, .well-known/apple-app-site-association); this page is for everyone
+       else, and offers kreds:// for a build without the universal link. -->
+  <link rel="stylesheet" href="/link.css">
+  <script src="/motifs.js"></script>
+  <script>document.documentElement.className = 'waiting';</script>
+</head>
+<body>
+  <!-- What stands here is for a path that is nothing; every other page is put in its place below. -->
+  <main id="page">
+    <header class="plain"><h1>Siden findes ikke.</h1></header>
+    <div class="bar"><a class="second" href="/">Til forsiden</a></div>
+  </main>
+  <footer>
+    <a href="/">Kreds</a><a href="/support/">Support</a><a href="/privatliv/">Privatliv</a>
+  </footer>
+  <script>
+  var APP_STORE = 'https://apps.apple.com/dk/app/id6834604253';
+  // Public keys only (as on /admin); ?db=dev reads kreds-dev, for testing.
+  var DEV = /[?&]db=dev\b/.test(location.search);
+  var DB = DEV
+    ? { url: 'https://fjevnepdomxyaxhqwadk.supabase.co', key: 'sb_publishable_mfnY3wVHqB4h8CWqyuUhUg_KLTFZb9J' }
+    : { url: 'https://pwlozuebxpeztsknzwro.supabase.co', key: 'sb_publishable_0p7rD57QGNgYvp0zWsM2AQ_ScCx9JBz' };
+
+  // ---- Building blocks, for plan.js too. What people and places wrote only ever goes in as text, never as HTML. ----
+  function rpc(name, body) {
+    return fetch(DB.url + '/rest/v1/rpc/' + name, {
+      method: 'POST',
+      headers: { apikey: DB.key, Authorization: 'Bearer ' + DB.key, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.status === 204 ? null : r.json(); });
+  }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    for (var i = 3; i < arguments.length; i++) if (arguments[i]) n.appendChild(arguments[i]);
+    return n;
+  }
+  function button(cls, text, onTap) { var b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', onTap); return b; }
+  function anchor(cls, text, href) { var a = el('a', cls, text); a.href = href; a.rel = 'noopener'; return a; }
+  function pub(path) { return DB.url + '/storage/v1/object/public/place-logos/' + path.split('/').map(encodeURIComponent).join('/'); }
+  function initial(name, cls) { return el('span', 'face' + (cls ? ' ' + cls : ''), (name || '?').trim().charAt(0).toUpperCase()); }
+  // A picture that can't be had leaves nothing broken behind: `instead`, or no picture.
+  function picture(cls, src, instead) {
+    var im = el('img', cls);
+    im.alt = '';
+    im.addEventListener('error', function () { if (!im.parentNode) return; if (instead) im.parentNode.replaceChild(instead, im); else im.remove(); });
+    im.src = src;
+    return im;
+  }
+  // Icons: the app's own paths (scripts/glyphs/render.mjs): [what it draws on a 24 by 24 grid, line width].
+  var PIN = '<path d="M12 21.5s-7-6.3-7-11.5a7 7 0 0114 0c0 5.2-7 11.5-7 11.5z"/><circle cx="12" cy="10" r="2.5"/>';
+  var ICONS = {
+    pin: [PIN, 2.2], pinLight: [PIN, 1.9],
+    person: ['<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c0-4.5 3-7 7.5-7s7.5 2.5 7.5 7"/>', 2.2],
+    group: ['<circle cx="12" cy="7.5" r="3.3"/><path d="M6.5 20c0-4 2-6 5.5-6s5.5 2 5.5 6"/><path d="M5.8 11.5a2.6 2.6 0 110-4.5M2 18.5c0-2.6 1-4 3-4.5M18.2 11.5a2.6 2.6 0 100-4.5M22 18.5c0-2.6-1-4-3-4.5"/>', 2.2],
+    clock: ['<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', 1.9],
+    chevron: ['<path d="M9 5l7 7-7 7"/>', 2.4], out: ['<path d="M7 17L17 7M9 7h8v8"/>', 2.4],
+    ticket: ['<path d="M4 7.5h16v3a2 2 0 000 4v3H4v-3a2 2 0 000-4z"/><path d="M14 7.5v2M14 11.5v1.5M14 15v2.5"/>', 1.9],
+    link: ['<path d="M9.5 14.5l5-5"/><path d="M11 6.5l1.3-1.3a4.6 4.6 0 016.5 6.5L17.5 13"/><path d="M13 17.5l-1.3 1.3a4.6 4.6 0 01-6.5-6.5L6.5 11"/>', 1.9]
+  };
+  function icon(name, size) {
+    var n = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    n.setAttribute('viewBox', '0 0 24 24'); n.setAttribute('width', size); n.setAttribute('height', size);
+    n.setAttribute('stroke-width', ICONS[name][1]); n.setAttribute('aria-hidden', 'true');
+    n.innerHTML = ICONS[name][0];
+    return n;
+  }
+  // Its own picture, else the place's, else one of Kreds' drawings, the one the app shows (motifs.js).
+  function motif(x) { return DB.url + '/storage/v1/object/public/motifs/' + motifPath(x); }
+  function drawn(x, text, placeId) { return motif({ text: text, message: x.message || x.details, tags: x.tags, category: x.category, community: x.community_id, placeId: placeId }); }
+  // Whose it is, in its colour, and when. kind: friend, place, community; `now`: it is on, with the red dot.
+  function mark(kind, when, now, word, date) {
+    var of = { friend: ['person', 'Ven'], place: ['pin', 'Sted'], community: ['group', 'Fællesskab'] }[kind];
+    var m = el('div', 'mark ' + kind, null, el('span', '', null, icon(of[0], 18), document.createTextNode(word || of[1])));
+    if (when) m.appendChild(el('span', '', null, now ? el('i') : null, document.createTextNode(when), date ? el('b', '', date) : null));
+    return m;
+  }
+  function sized(tag, text) { return el(tag, text.length > 70 ? 'longest' : text.length > 40 ? 'longer' : text.length > 18 ? 'long' : '', text); }
+  // The top of a page: the picture, and on it the mark, the name and who it is from. `instead`: when the picture can't be had.
+  function hero(src, instead, tag, title, from) {
+    return el('header', 'hero', null, picture('', src, instead && instead !== src ? picture('', instead) : null), el('div', 'words', null, tag, sized('h1', title), from));
+  }
+  function fact(glyph, title, sub, right) {
+    return el('div', 'fact', null, el('span', 'ring', null, icon(glyph, 21)), el('div', '', null, el('b', '', title), sub ? el('small', '', sub) : null), right);
+  }
+  function pill(text, href, glyph) { var a = anchor('pill', text, href); a.target = '_blank'; if (glyph) a.appendChild(icon(glyph, 16)); return a; }
+  // The street, the town under it, and "Kort": the phone's own map.
+  function where(name, place, near) {
+    if (!name && !place) return null;
+    var cut = (place || '').indexOf(',');
+    var title = name || (cut > 0 ? place.slice(0, cut).trim() : place), sub = name ? place : cut > 0 ? place.slice(cut + 1).trim() : null;
+    var q = place ? (near && place.toLowerCase().indexOf(near.toLowerCase()) < 0 ? place + ', ' + near : place) : name;
+    var apple = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+    return fact('pinLight', title, sub, pill('Kort', (apple ? 'https://maps.apple.com/?q=' : 'https://www.google.com/maps/search/?api=1&query=') + encodeURIComponent(q)));
+  }
+  // As in the app (facts.tsx, TicketFact): "Kræver billet" when the place says so or sells it at a ticket shop.
+  function ticket(price, link, soldOut, words) {
+    var ok = link && /^https?:\/\//.test(link), t = ticketOf(price, link, words);
+    if (!price && !soldOut && !ok && !t.needed) return null;
+    var sub = [t.needed && price && !soldOut ? 'Kræver billet' : '', ok ? site(link).split('/')[0] : ''].filter(Boolean).join(' · ');
+    return fact(price || soldOut || t.needed ? 'ticket' : 'link', [soldOut ? 'Udsolgt' : '', price || (soldOut ? '' : t.needed ? 'Kræver billet' : 'Læs mere')].filter(Boolean).join(' · '),
+      sub || null, ok ? pill(soldOut ? 'Åbn' : t.seller ? 'Køb billet' : t.costs ? 'Køb' : 'Åbn', link, 'out') : null);
+  }
+  function facts() { var box = el('div', 'facts'); for (var i = 0; i < arguments.length; i++) if (arguments[i]) box.appendChild(arguments[i]); return box; }
+  function body() { var box = el('div', 'body'); for (var i = 0; i < arguments.length; i++) if (arguments[i]) box.appendChild(arguments[i]); return box; }
+  function plain(title, lead) { return el('header', 'plain', null, el('h1', '', title), lead ? el('p', 'lead', lead) : null); }
+  // The page is these pieces and nothing else.
+  function show(title) {
+    var page = document.getElementById('page');
+    document.title = title;
+    page.textContent = '';
+    for (var i = 1; i < arguments.length; i++) if (arguments[i]) page.appendChild(arguments[i]);
+    document.documentElement.classList.remove('waiting');
+  }
+  function site(url) { return url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''); }
+  function noApp() { return el('p', 'app', null, document.createTextNode('Har du ikke Kreds? '), anchor('', 'Hent Kreds i App Store', APP_STORE)); }
+  function copy(text) {
+    try {
+      var t = document.createElement('textarea');
+      t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+      document.body.appendChild(t); t.select(); t.setSelectionRange(0, text.length);
+      var ok = document.execCommand('copy'); document.body.removeChild(t);
+      if (ok) return Promise.resolve();
+    } catch (e) {}
+    return navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject();
+  }
+
+  // ---- Times, said as in the app (src/components/plan/when.ts and facts.tsx), always Danish time ----
+  var TZ = 'Europe/Copenhagen', DAY = 86400000;
+  function dayKey(d) { return d.toLocaleDateString('sv-SE', { timeZone: TZ }); }
+  function ahead(d, now) { return Math.round((Date.parse(dayKey(d)) - Date.parse(dayKey(now))) / DAY); }
+  function clock(d) { return d.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit', timeZone: TZ }); }
+  function said(d, how) { how.timeZone = TZ; return d.toLocaleDateString('da-DK', how); }
+  function upper(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+  function far(d, now) { return d - now > 182 * DAY && dayKey(d).slice(0, 4) !== dayKey(now).slice(0, 4); }
+  function dateText(d, now) { return said(d, far(d, now) ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' }); }
+  function weekday(d) { return said(d, { weekday: 'long' }); }
+  function dayWord(d, now, evening, dated) {
+    var n = ahead(d, now), md = dayKey(d).slice(5);
+    if (n <= 0) return evening && Number(clock(d).slice(0, 2)) >= 17 ? 'I aften' : 'I dag';
+    if (n < 60 && md === '12-24') return 'Juleaften';
+    if (n < 60 && md === '12-31') return 'Nytårsaften';
+    return n === 1 ? 'I morgen' : n < 7 || dated ? upper(weekday(d)) : dateText(d, now);
+  }
+  // For days ("tur til Paris"): ends on a later day, and not just late that night.
+  function forDays(s, e) { return dayKey(e) > dayKey(s) && e - s > 15 * 3600000; }
+  // On the mark, beside its time: "6/1", with the year when that is far off: "25/9/27".
+  function markDate(s, now) { var k = dayKey(s).split('-'); return Number(k[2]) + '/' + Number(k[1]) + (far(s, now) ? '/' + k[0].slice(2) : ''); }
+  function whenMark(kind, s, e) { var now = new Date(); return e <= now ? mark(kind, 'Slut') : s <= now ? mark(kind, 'Nu', true) : mark(kind, clock(s), false, null, markDate(s, now)); }
+  // "I aften 20:00" · "Mandag 28. dec. · til 23:00"; while it is on "I dag, siden 16:45" · "Slutter 23:00".
+  function whenFact(s, e, right, open) {
+    var now = new Date(), days = forDays(s, e), full = function (d) { return weekday(d) + ' ' + dateText(d, now); };
+    var last = days ? full(e) + ' ' + clock(e) : clock(e), title, sub;
+    if (e <= now) { title = 'Slut'; sub = upper(full(s)) + ' · ' + clock(s) + '–' + clock(e); }
+    else if (s <= now) { title = (ahead(s, now) === 0 ? 'I dag' : upper(full(s))) + ', siden ' + clock(s); sub = open ? null : 'Slutter ' + (days && ahead(e, now) > 0 ? last : clock(e)); }
+    else if (far(s, now)) { title = upper(full(s)); sub = clock(s) + (open ? '' : ' · til ' + last); }
+    else {
+      var word = dayWord(s, now, true);
+      title = word + ' ' + clock(s);
+      sub = (word.toLowerCase() === weekday(s) ? dateText(s, now) : upper(full(s))) + (open ? '' : ' · til ' + last);
+    }
+    return fact('clock', title, sub, right);
+  }
+
+  // ---- /forbind/<token>: an invitation ----
+  // Who invites (their name, shown to whoever has the link) and the plan it carries, if any, from invite_card() (0100).
+  // A friend's own plan or a place's event is answered here since 28 Dec 2026 (plan.js): this page is for an activity, a
+  // link without a plan, and one that is over.
+  function invitation(code, plan) {
+    var link = 'https://dinkreds.dk/forbind/' + code + (plan ? '?plan=' + plan : '');
+    // The face of the one who invites, fetched with their name. The page waits a moment for it, so nothing jumps.
+    var face = null, letter = null;
+    var photo = new Promise(function (done) {
+      var im = el('img', 'face');
+      im.alt = '';
+      im.onload = function () {
+        face = im;
+        if (letter && letter.parentNode) { im.classList.add('late'); letter.parentNode.replaceChild(im, letter); }
+        done();
+      };
+      im.onerror = done;
+      im.src = DB.url + '/functions/v1/link/photo?t=' + encodeURIComponent(code.toLowerCase()) + '&f=owner';
+      setTimeout(done, 2500);
+    });
+    var draw = function (c) {
+      var name = c && c.state === 'open' ? (c.name || '').trim().split(' ')[0] : '';
+      var p = c && c.state === 'open' ? c.plan : null;
+      var title = name ? name + ' har inviteret dig' + (plan ? '' : ' til Kreds') : 'Du er inviteret til Kreds';
+      var top, what = null;
+      var who = name ? face || (letter = initial(name)) : null;
+      if (p) {
+        var start = new Date(p.starts_at), end = new Date(p.expires_at), kind = p.kind === 'a' ? 'community' : p.kind === 'e' ? 'place' : 'friend';
+        top = hero(drawn(p, p.text, p.place_id), null, whenMark(kind, start, end), p.text, el('div', 'from', null, who, el('span', '', title)));
+        what = body(facts(whenFact(start, end), where(p.place_name, p.place), p.kind === 'a' && p.host_name ? fact('person', p.host_name, 'står for det') : null));
+      } else {
+        top = plain(title, plan && name ? 'Det, ' + name + ' inviterede dig til, er slut. I kan stadig forbinde jer.'
+          : 'Se, hvad der sker i byen, og hvem af dine venner der er med.');
+        top.className += ' host';
+        if (who) top.insertBefore(who, top.firstChild);
+      }
+
+      // The link can't follow you through the App Store, so it is copied on the way: Kreds offers to paste it the first
+      // time it opens (app/invitation.tsx). The whole link, not the code alone: that is what Kreds looks for.
+      var get = anchor('main', 'Hent Kreds', APP_STORE);
+      get.addEventListener('click', function (e) {
+        e.preventDefault();
+        var go = function () { location.href = APP_STORE; };
+        copy(link).then(go, go);
+      });
+      var copied = button('pill', 'Kopier', function () {
+        copy(link).then(function () { copied.textContent = 'Kopieret'; setTimeout(function () { copied.textContent = 'Kopier'; }, 1800); }, function () {});
+      });
+      var help = el('details', 'code', null, el('summary', '', 'Virker det ikke?'),
+        el('p', 'line', 'Så er koden her:'), el('div', '', null, el('b', '', code), copied), el('p', 'line', 'Linket og koden virker også for flere venner.'));
+      var how = el('p', 'line', 'Når du henter Kreds, bliver invitationen kopieret. Åbn appen, og tryk på “Sæt ind”.');
+      var bar = el('div', 'bar', null, get, anchor('second', 'Åbn i Kreds', 'kreds://forbind/' + code + (plan ? '?plan=' + plan : '')));
+      // Under a plan the bar is only the buttons, so when and where can be seen over it.
+      [how, help].forEach(function (x) { (what || bar).appendChild(x); });
+      show(title + ' · Kreds', top, what, bar);
+    };
+    if (!/^[0-9a-f]{20}$/i.test(code)) return draw(null);
+    rpc('invite_card', { p_token: code.toLowerCase(), p_plan: plan }).then(function (c) { return photo.then(function () { draw(c); }); }).catch(function () { draw(null); });
+  }
+  function answerHere(code, plan) {
+    var js = el('script');
+    js.src = '/plan.js';
+    js.onload = function () { sharedPlan(code, plan, function () { invitation(code, plan); }); };
+    js.onerror = function () { invitation(code, plan); };
+    document.head.appendChild(js);
+  }
+
+  // ---- A place: its logo over a blur of itself, what it is and where ----
+  var KINDS = { cafe: 'Café', bar: 'Bar', restaurant: 'Restaurant', club: 'Klub/forening', training: 'Træning', culture: 'Kultur', shop: 'Butik' };
+  function placeHead(p) {
+    var logo = p.logo_path || p.cover_path;
+    var h = el('header', 'hero logo', null, logo ? picture('', pub(logo)) : null, el('div', 'words', null,
+      p.logo_path ? picture('face', pub(p.logo_path), initial(p.name)) : initial(p.name),
+      mark('place', p.city, false, KINDS[p.kind]), sized('h1', p.name)));
+    return h;
+  }
+  function placeBody(p) {
+    var insta = p.instagram && /^[A-Za-z0-9._]{1,30}$/.test(p.instagram);
+    var list = facts(p.address ? where(null, p.address, p.city) : null,
+      p.website && /^https?:\/\//.test(p.website) ? fact('link', site(p.website).split('/')[0], null, pill('Åbn', p.website, 'out')) : null,
+      insta ? fact('link', '@' + p.instagram, 'Instagram', pill('Åbn', 'https://instagram.com/' + p.instagram, 'out')) : null);
+    return body(list.childNodes.length ? list : null, about(p.about || p.tagline), placePhotos(p));
+  }
+  function placePhotos(p) {
+    var shots = (p.cover_path ? [p.cover_path] : []).concat(p.photo_paths || []);
+    if (!shots.length) return null;
+    var row = el('div', 'photos');
+    shots.forEach(function (path) { row.appendChild(picture('', pub(path))); });
+    return row;
+  }
+  function about(text) { return text ? el('p', 'about', text) : null; }
+  function openPlace(id, name) { return el('div', 'bar', null, anchor('main', name ? 'Følg ' + name + ' i Kreds' : 'Åbn i Kreds', 'kreds://sted/' + id), noApp()); }
+  // One thing it has on, as a picture with its hours.
+  function eventCard(e, placeId, href, cover) {
+    var s = new Date(e.starts_at), x = new Date(e.expires_at), now = new Date();
+    var own = e.photo_path || cover, look = own ? 'big' : 'big drawn', box = href ? anchor(look, null, href) : el('div', look);
+    var im = picture('', own ? pub(own) : drawn(e, e.text, placeId), own ? picture('', drawn(e, e.text, placeId)) : null);
+    im.loading = 'lazy';
+    box.appendChild(im);
+    box.appendChild(el('div', 'mark', null, el('span', '', null, s <= now ? el('i') : null, document.createTextNode(clock(s) + '–' + clock(x)), s <= now ? null : el('b', '', markDate(s, now)))));
+    box.appendChild(el('h3', e.text.length > 34 ? 'long' : '', e.text));
+    var sub = [e.location, e.price].filter(Boolean).join(' · ');
+    if (sub) box.appendChild(el('p', '', sub));
+    return box;
+  }
+  function dayHead(d) {
+    var now = new Date(), word = dayWord(d, now, true, true);
+    return el('h2', '', word, ahead(d, now) > 0 ? el('span', '', dateText(d, now)) : null);
+  }
+
+  // /sted/<id>, a place's QR code: place_card() (0034), its next event, and why follow.
+  function placeCard(id) {
+    var bare = function () {
+      show('Følg stedet · Kreds', plain('Følg stedet på Kreds.', 'Så ser du, hvad stedet er klar på, og kan sige “Jeg kommer”.'), openPlace(id));
+    };
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return bare();
+    rpc('place_card', { p_place: id }).then(function (rows) {
+      var p = rows && rows[0];
+      if (!p) return bare();
+      var rest = placeBody(p);
+      rest.insertBefore(el('p', 'soft', 'Se, hvad der sker hos ' + p.name + ', og sig “Jeg kommer” med ét tryk.'), rest.firstChild);
+      if (p.next_text) {
+        rest.insertBefore(el('section', 'day', null, dayHead(new Date(p.next_starts_at)),
+          eventCard(Object.assign({}, p.next, { text: p.next_text, starts_at: p.next_starts_at, expires_at: p.next_ends_at }), id, '/event/' + p.next.id + (DEV ? '?db=dev' : ''), p.cover_path)), rest.firstChild);
+      }
+      show(p.name + ' · Kreds', placeHead(p), rest, openPlace(id, p.name));
+    }).catch(bare);
+  }
+
+  // /<slug>, a place's own page: place_page() (0144), its profile and every coming event, day by day. Public business content only.
+  function placePage(slug) {
+    var missing = function () { document.documentElement.classList.remove('waiting'); };
+    rpc('place_page', { p_slug: slug }).then(function (rows) {
+      var p = rows && rows[0];
+      if (!p) return missing();
+      var rest = placeBody(p), days = el('div', 'days'), day = null, list = null, now = new Date();
+      (p.events || []).forEach(function (e) {
+        var s = new Date(e.starts_at), key = dayKey(s < now ? now : s);
+        if (key !== day) { day = key; list = el('ul', 'cards'); days.appendChild(el('section', 'day', null, dayHead(s), list)); }
+        list.appendChild(el('li', '', null, eventCard(e, p.id, '/event/' + e.id + (DEV ? '?db=dev' : ''), p.cover_path)));
+      });
+      rest.appendChild(day ? days : el('p', 'soft', 'Der er ikke noget på programmet lige nu.'));
+      document.getElementById('page').className = 'wide';
+      show(p.name + ' · Kreds', placeHead(p), rest, openPlace(p.id, p.name));
+    }).catch(missing);
+  }
+
+  // /event/<id>, a shared event: event_card() (0069), what a place posts for everyone, nothing about anyone who is going.
+  function eventPage(id) {
+    var open = function () { return el('div', 'bar', null, anchor('main', 'Åbn i Kreds', 'kreds://event/' + id), noApp()); };
+    var bare = function () {
+      show('Vil du med? · Kreds', plain('Vil du med?', 'Se, hvad der sker, og sig “Jeg kommer” med ét tryk.'), open());
+    };
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return bare();
+    rpc('event_card', { p_id: id }).then(function (rows) {
+      var e = rows && rows[0];
+      if (!e) return bare();
+      var start = new Date(e.starts_at), end = new Date(e.expires_at), own = e.photo_path || e.cover_path, art = drawn(e, e.what, e.place_id);
+      var logo = e.logo_path ? picture('face', pub(e.logo_path), initial(e.place_name)) : initial(e.place_name);
+      var by = e.place_slug ? anchor('from', null, '/' + e.place_slug + (DEV ? '?db=dev' : '')) : el('div', 'from');
+      by.appendChild(logo); by.appendChild(el('span', '', e.place_name)); if (e.place_slug) by.appendChild(icon('chevron', 16));
+      show(e.what + ' · ' + e.place_name, hero(own ? pub(own) : art, art, whenMark('place', start, end), e.what, by),
+        body(facts(whenFact(start, end), where(null, e.location || e.place_address, e.place_city), ticket(e.price, e.link, e.sold_out, e.details)), about(e.details)), open());
+    }).catch(bare);
+  }
+
+  // /aktivitet/<id>, a shared activity in a community (0091): nothing about it on the web, only a way into Kreds.
+  function activity(id) {
+    show('Vil du med? · Kreds', plain('Vil du med?', 'Nogen har delt en aktivitet med dig på Kreds. Åbn den i appen, og sig “Jeg kommer” med ét tryk.'),
+      el('div', 'bar', null, anchor('main', 'Åbn i Kreds', 'kreds://aktivitet/' + id), noApp()));
+  }
+
+  (function () {
+    var m = location.pathname.match(/^\/(forbind|sted|event|aktivitet)\/([A-Za-z0-9-]{1,64})\/?$/);
+    // Paths the site really has are served before this page is, so one word is a place's own page.
+    var slug = !m && (location.pathname.match(/^\/([a-z0-9][a-z0-9-]{1,59})\/?$/) || [])[1];
+    if (slug) return placePage(slug);
+    if (!m) return document.documentElement.classList.remove('waiting');
+    if (m[1] === 'sted') return placeCard(m[2]);
+    if (m[1] === 'event') return eventPage(m[2]);
+    if (m[1] === 'aktivitet') return activity(m[2]);
+    // An invitation may carry a plan (0100): kept in every link made from the page.
+    var plan = (decodeURIComponent((location.search.match(/[?&]plan=([^&]{1,60})/) || [])[1] || '').match(/^[kea]:[0-9a-f-]{36}$/i) || [])[0] || null;
+    if (plan && plan.charAt(0) !== 'a' && /^[0-9a-f]{20}$/i.test(m[2])) answerHere(m[2].toLowerCase(), plan.toLowerCase());
+    else invitation(m[2], plan);
+  })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,157 @@
+/* Every page behind a link Kreds makes (404.html, plan.js): an invitation, a friend's plan, a place, an event, an activity.
+   The app's own design (docs/design.md; the user, 29 Dec 2026): black, a big picture with the name on it, cream for what
+   you tap, Plus Jakarta Sans (served from here, OFL). The colours are the app's dark look (src/design/themes.ts). The rest
+   of the site has style.css. */
+@font-face { font-family: 'Plus Jakarta Sans'; src: url('fonts/PlusJakartaSans-latin.woff2') format('woff2'); font-weight: 200 800; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Plus Jakarta Sans'; src: url('fonts/PlusJakartaSans-latin-ext.woff2') format('woff2'); font-weight: 200 800; font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
+:root { --bg: #121212; --text: #fff; --soft: #A9A9AE; --card: #222224; --raised: #313134; --cream: #F4F1EA; --ink: #171512;
+  --friend: #F4C95D; --place: #F4F1EA; --community: #9A90F5; --live: #FF453A; color-scheme: dark; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; background: var(--bg); }
+body { margin: 0; background: var(--bg); color: var(--text); font: 500 17px/1.4 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
+p, h1, h2, h3, ul { margin: 0; padding: 0; }
+a { color: inherit; }
+svg { display: block; flex: none; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+:focus-visible { outline: 2px solid var(--cream); outline-offset: 3px; }
+.waiting main, .waiting footer { visibility: hidden; }
+
+main { max-width: 460px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; display: flex; flex-direction: column; }
+footer { padding: 18px 20px 32px; font-size: 14px; text-align: center; color: var(--soft); }
+footer a { margin: 0 9px; text-decoration: none; }
+
+/* The top: the picture over the whole width, dark at its foot, and on it the mark, the name and who it is from. */
+.hero { position: relative; overflow: hidden; background: var(--card); display: flex; flex-direction: column; justify-content: flex-end; min-height: min(124vw, 580px, 62vh); padding: 72px 20px 10px; }
+.hero > img { position: absolute; inset: 0; width: 100%; height: calc(100% - 2px); object-fit: cover; } /* not quite to the edge: half a pixel of it would show as a line under the fade */
+.hero::after { content: ''; position: absolute; inset: 0 0 -1px; background: linear-gradient(rgba(0,0,0,.4), rgba(18,18,18,0) 20%, rgba(18,18,18,0) 38%, rgba(18,18,18,.76) 80%, var(--bg) calc(100% - 3px)); } /* the last rows are the page's own colour: no seam */
+.hero.low { min-height: min(92vw, 420px, 42vh); } /* once you have answered, the answer is what it is about */
+.words { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.words h1 { font-size: 48px; font-weight: 800; letter-spacing: -.042em; line-height: 1.04; overflow-wrap: anywhere; hyphens: auto; }
+.words h1.long { font-size: 41px; } .words h1.longer { font-size: 34px; } .words h1.longest { font-size: 28px; }
+.from { display: flex; align-items: center; gap: 10px; min-height: 48px; font-weight: 700; text-decoration: none; line-height: 1.2; }
+.from .face { width: 48px; height: 48px; font-size: 20px; }
+
+/* The mark: whose it is in its colour, and when. */
+.mark { display: flex; height: 36px; border-radius: 18px; overflow: hidden; font-size: 15px; font-weight: 700; white-space: nowrap; }
+.mark span { display: flex; align-items: center; gap: 6px; padding: 0 14px 0 11px; background: rgba(0,0,0,.66); }
+.mark span:first-child { padding: 0 11px 0 10px; gap: 5px; color: var(--ink); background: var(--place); }
+.mark.friend span:first-child { background: var(--friend); }
+.mark.community span:first-child { background: var(--community); }
+.mark b { font-weight: 700; margin-left: 2px; padding-left: 8px; background: linear-gradient(rgba(255,255,255,.35), rgba(255,255,255,.35)) 0 50% / 1px 15px no-repeat; }
+.mark i { width: 9px; height: 9px; border-radius: 50%; background: var(--live); }
+
+.face { border-radius: 50%; object-fit: cover; flex: none; display: flex; align-items: center; justify-content: center; background: #3E5B72; color: #fff; font-weight: 700; }
+.face.you { background: #2C6B50; }
+
+/* Under the picture. */
+.body { flex: 1; display: flex; flex-direction: column; gap: 30px; padding: 14px 20px 26px; }
+h2 { font-size: 21px; font-weight: 800; letter-spacing: -.024em; line-height: 1.2; }
+h2.see { font-size: clamp(32px, 9.6vw, 40px); letter-spacing: -.042em; line-height: 1.04; overflow-wrap: anywhere; text-wrap: balance; }
+.section { display: flex; flex-direction: column; gap: 14px; }
+.soft { color: var(--soft); font-size: 16px; text-wrap: pretty; }
+.about { white-space: pre-line; overflow-wrap: anywhere; font-size: 18px; line-height: 1.45; }
+
+.facts { display: flex; flex-direction: column; gap: 12px; }
+.fact { display: flex; align-items: center; gap: 14px; min-height: 48px; }
+.fact .ring { width: 48px; height: 48px; border-radius: 50%; background: var(--card); display: flex; align-items: center; justify-content: center; flex: none; }
+.fact div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.fact b { display: block; font-weight: 700; letter-spacing: -.012em; line-height: 1.27; }
+.fact small { display: block; font-size: 15px; color: var(--soft); line-height: 1.3; }
+.new { display: inline-block; font-size: 13px; font-weight: 700; background: var(--cream); color: var(--ink); border-radius: 999px; padding: 3px 10px; margin-bottom: 5px; }
+
+/* Who is in: faces in a row you swipe, a name under each. */
+.people { display: flex; gap: 12px; overflow-x: auto; margin: 0 -20px; padding: 0 20px; list-style: none; scrollbar-width: none; }
+.people::-webkit-scrollbar { display: none; }
+.people li { width: 76px; flex: none; text-align: center; font-size: 15px; font-weight: 700; line-height: 1.25; }
+.people .face { width: 76px; height: 76px; font-size: 29px; margin-bottom: 8px; }
+.people .rest { background: var(--card); font-size: 19px; font-weight: 800; }
+.people li span:last-child { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.people .lands { animation: land .5s cubic-bezier(.3, 1.2, .5, 1); }
+
+/* The start of the chat, fading out: the rest is in Kreds. */
+.chat { position: relative; display: flex; flex-direction: column; gap: 8px; }
+.chat div { display: flex; align-items: flex-end; gap: 8px; }
+.chat .face { width: 32px; height: 32px; font-size: 13px; }
+.chat .says { background: var(--card); border-radius: 20px; padding: 10px 15px; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat::after { content: ''; position: absolute; left: 0; right: 0; bottom: -4px; height: 58px; background: linear-gradient(rgba(18,18,18,0), var(--bg)); pointer-events: none; }
+
+/* The bar at the bottom: the one thing to do. It stays there while you read. */
+.bar { position: sticky; bottom: 0; z-index: 2; background: var(--bg); border-top: 1px solid var(--card); padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.main, .second { width: 100%; min-height: 56px; border-radius: 28px; border: 0; padding: 8px 20px; font: inherit; font-weight: 700; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center; text-decoration: none; line-height: 1.25; transition: transform .12s ease; }
+.main { background: var(--cream); color: var(--ink); }
+.second { background: var(--card); color: var(--text); }
+.main:active, .second:active, .pill:active { transform: scale(.97); }
+.main:disabled { opacity: .6; }
+.pill { flex: none; min-height: 44px; border: 0; border-radius: 22px; padding: 0 18px; background: var(--card); color: var(--text); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; text-decoration: none; display: flex; align-items: center; gap: 6px; transition: transform .12s ease; }
+.quiet { min-height: 44px; background: none; border: 0; padding: 0 12px; align-self: center; color: var(--soft); font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+.line { text-align: center; font-size: 15px; line-height: 1.4; color: var(--soft); text-wrap: balance; }
+.line:empty { display: none; }
+.app { text-align: center; text-wrap: balance; font-size: 15px; color: var(--soft); }
+.app a { color: var(--text); font-weight: 700; text-decoration: none; }
+.bar .app { padding: 6px 0 2px; }
+/* Your name and the answer in one row. */
+.name { display: flex; align-items: center; gap: 6px; min-height: 60px; border-radius: 30px; background: var(--card); padding: 5px 5px 5px 20px; }
+.name:focus-within { box-shadow: inset 0 0 0 2px #5A5A5E; }
+.name.missing { box-shadow: inset 0 0 0 2px var(--cream); }
+.name input { flex: 1; min-width: 0; height: 50px; background: none; border: 0; outline: 0; padding: 0; color: var(--text); font: inherit; font-weight: 700; }
+.name input::placeholder { color: var(--soft); font-weight: 600; opacity: 1; }
+.name .main { width: auto; min-height: 50px; padding: 0 22px; border-radius: 25px; white-space: nowrap; }
+
+/* A page without a picture: an invitation to Kreds itself, a plan that is over. */
+.plain { flex: 1; padding: 72px 20px 26px; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
+.plain h1 { font-size: clamp(38px, 12vw, 52px); font-weight: 800; letter-spacing: -.046em; line-height: 1; text-wrap: balance; overflow-wrap: anywhere; }
+.plain .lead { font-size: 18px; color: var(--soft); text-wrap: pretty; }
+.plain.host { align-items: center; text-align: center; }
+.plain.host .face { width: min(212px, 27vh); height: min(212px, 27vh); font-size: 84px; margin-bottom: 8px; }
+.plain.host span.face { width: 116px; height: 116px; font-size: 48px; } /* a letter needs less room than a face */
+.plain.host .face.late { width: 116px; height: 116px; } /* came after the page did: in the letter's place, so nothing moves */
+.plain.host h1 { font-size: clamp(32px, 9.6vw, 40px); line-height: 1.04; }
+
+/* The invitation's code, when the link didn't follow along: big enough to read and type. */
+.code summary { list-style: none; min-height: 44px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700; color: var(--soft); cursor: pointer; }
+.code summary::-webkit-details-marker { display: none; }
+.code div { display: flex; align-items: center; gap: 12px; background: var(--card); border-radius: 22px; padding: 8px 8px 8px 18px; margin: 8px 0 10px; }
+.code b { flex: 1; min-width: 0; font: 600 15px/1.3 ui-monospace, Menlo, monospace; word-break: break-all; }
+.code .pill { background: var(--raised); }
+
+/* A place: its logo over a blur of itself, then what it has on, day by day, as pictures. */
+.hero.logo { min-height: min(95vw, 420px); }
+.hero.logo > img { inset: -110px; width: calc(100% + 220px); height: calc(100% + 220px); filter: blur(44px); }
+.hero.logo::after { background: linear-gradient(rgba(0,0,0,.12), rgba(18,18,18,0) 30%, rgba(18,18,18,.58) 74%, var(--bg) calc(100% - 3px)); }
+.hero.logo .face { width: 112px; height: 112px; font-size: 42px; border: 4px solid rgba(255,255,255,.14); background-color: #2C6B50; background-clip: padding-box; }
+.hero.logo img.face { background-color: #fff; }
+.photos { display: flex; gap: 8px; overflow-x: auto; margin: 0 -20px; padding: 0 20px; scrollbar-width: none; }
+.photos::-webkit-scrollbar { display: none; }
+.photos img { flex: none; width: 240px; height: 180px; object-fit: cover; border-radius: 22px; background: var(--card); }
+.day { margin: 0 -12px; }
+.day h2 { font-size: 27px; letter-spacing: -.034em; padding: 0 12px 12px; }
+.day h2 span { font-size: 17px; font-weight: 600; letter-spacing: 0; color: var(--soft); margin-left: 9px; }
+.days { display: grid; gap: 30px; grid-template-columns: minmax(0, 1fr); }
+.cards { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); list-style: none; }
+.big { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; min-height: 340px; border-radius: 28px; background: var(--card); padding: 18px; text-decoration: none; transition: transform .12s ease; }
+.big:active { transform: scale(.985); }
+.big > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.big::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(0,0,0,.22), rgba(0,0,0,0) 30%, rgba(0,0,0,0) 42%, rgba(0,0,0,.82)); }
+.big.drawn::after { background: linear-gradient(rgba(0,0,0,.22), rgba(0,0,0,0) 30%, rgba(0,0,0,0) 42%, rgba(0,0,0,.58) 64%, rgba(0,0,0,.88)); } /* a drawing is light: dark sooner, as in the app */
+.big > :not(img) { position: relative; z-index: 1; }
+.big .mark { position: absolute; left: 16px; top: 16px; }
+.big .mark span:first-child { background: rgba(0,0,0,.66); color: #fff; padding: 0 14px; }
+.big h3 { font-size: 32px; font-weight: 800; letter-spacing: -.036em; line-height: 1.06; overflow-wrap: anywhere; }
+.big h3.long { font-size: 25px; }
+.big p { font-size: 16px; font-weight: 600; margin-top: 5px; }
+
+@media (min-width: 560px) {
+  .hero { border-radius: 30px; margin-top: 24px; min-height: 520px; }
+  .hero.logo { min-height: 400px; } .hero.low { min-height: 380px; }
+}
+@media (min-width: 860px) {
+  main.wide { max-width: 820px; }
+  .wide .days { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 30px 32px; }
+  .wide .bar .main { max-width: 428px; align-self: center; }
+}
+
+@keyframes land { 0% { transform: translateY(-70px) scale(1.5); opacity: 0; } 70% { transform: translateY(3px) scale(.96); opacity: 1; } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
